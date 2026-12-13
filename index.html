@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hallazgo Norvea</title>
+<meta name="apple-mobile-web-app-title" content="Hallazgo">
+<meta name="theme-color" content="#12324a">
+<style>
+:root{--navy:#12324a;--teal:#0e6b62;--teal2:#e3f2ef;--ink:#16202a;--sub:#5b6772;--bg:#f4f6f5;--err:#b42318}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,system-ui,Segoe UI,Roboto,sans-serif}
+header{background:var(--navy);color:#fff;padding:18px 18px 16px}
+header b{font-size:22px;letter-spacing:.5px}header span{display:block;opacity:.8;font-size:14px}
+main{max-width:520px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px #0001}
+h2{font-size:17px;margin:0 0 8px}
+p{margin:0 0 10px;color:var(--sub);font-size:15px}
+button,.btn{display:block;width:100%;min-height:52px;border:0;border-radius:12px;font:600 17px/1 inherit;font-family:inherit;cursor:pointer;text-align:center;text-decoration:none;padding:16px}
+.pri{background:var(--teal);color:#fff}.sec{background:var(--teal2);color:var(--teal)}
+button:disabled{opacity:.45}
+textarea,input{width:100%;font:16px/1.4 inherit;font-family:inherit;border:1px solid #cfd6d4;border-radius:10px;padding:12px;margin-bottom:10px}
+#pos{font-size:15px;margin:10px 0 0;min-height:22px}
+.ok{color:var(--teal)}.bad{color:var(--err)}
+a{color:var(--teal)}
+.mini{font-size:13px;color:var(--sub);text-align:center;margin-top:6px}
+.hide{display:none}
+</style>
+</head>
+<body>
+<header><b>NORVEA</b><span>Registrar hallazgo de campo</span></header>
+<main>
+  <section class="card hide" id="setup">
+    <h2>Primera vez: conecta tu CRM</h2>
+    <p>En el CRM ve a <b>Datos → Mi enlace directo → Copiar</b> y pégalo aquí. Queda guardado solo en este iPhone.</p>
+    <input id="link" placeholder="https://script.google.com/macros/s/…/exec?k=…" autocomplete="off" autocapitalize="off">
+    <button class="pri" id="save">Guardar enlace</button>
+    <p id="setMsg" class="bad" style="margin-top:8px"></p>
+  </section>
+
+  <section id="app" class="hide">
+    <div class="card">
+      <h2>1. Tu ubicación</h2>
+      <button class="pri" id="gps">📍 Tomar mi ubicación</button>
+      <div id="pos"></div>
+    </div>
+    <div class="card">
+      <h2>2. ¿Qué viste?</h2>
+      <textarea id="nota" rows="3" placeholder="Ej.: soya grande, silo azul, portón verde"></textarea>
+      <button class="pri" id="go" disabled>Abrir en el CRM y guardar</button>
+      <div class="mini">En el CRM revisas los datos y tocas Guardar.</div>
+    </div>
+    <p class="mini">Tip: en Safari toca Compartir → <b>Agregar a inicio</b> para tener este botón en tu pantalla. · <a href="#" id="chg">Cambiar enlace del CRM</a></p>
+  </section>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY='norvea_crm_link';
+let link='',lat=null,lon=null;
+try{link=localStorage.getItem(KEY)||''}catch(e){}
+const valido=s=>/^https:\/\/script\.google\.com\/(a\/[^/]+\/)?macros\/s\/[\w-]+\/exec\?.*\bk=[^&]+/.test(s);
+function vista(){const ok=valido(link);$('setup').classList.toggle('hide',ok);$('app').classList.toggle('hide',!ok)}
+$('save').onclick=()=>{
+  const s=$('link').value.trim();
+  if(!valido(s)){$('setMsg').textContent='Ese enlace no parece tu enlace directo. Debe empezar con https://script.google.com/macros/s/ y terminar con ?k=…';return}
+  link=s;try{localStorage.setItem(KEY,s)}catch(e){$('setMsg').textContent='Este navegador no deja guardar el enlace; tendrás que pegarlo cada vez.'}
+  vista();
+};
+$('chg').onclick=e=>{e.preventDefault();$('link').value=link;link='';vista()};
+$('gps').onclick=()=>{
+  const p=$('pos');
+  if(!navigator.geolocation){p.className='bad';p.textContent='Este navegador no tiene GPS disponible.';return}
+  p.className='';p.textContent='Buscando tu ubicación… (puede tardar unos segundos)';$('gps').disabled=true;
+  navigator.geolocation.getCurrentPosition(r=>{
+    lat=+r.coords.latitude.toFixed(6);lon=+r.coords.longitude.toFixed(6);
+    const acc=Math.round(r.coords.accuracy);
+    p.className='ok';p.innerHTML='✓ '+lat+', '+lon+' · precisión ±'+acc+' m · <a href="https://www.google.com/maps?q='+lat+','+lon+'">ver en Maps</a>';
+    $('gps').disabled=false;$('gps').textContent='📍 Volver a tomar ubicación';$('go').disabled=false;
+  },err=>{
+    $('gps').disabled=false;p.className='bad';
+    p.textContent=err.code===1?'No diste permiso de ubicación. En Ajustes → Privacidad → Localización → Safari, elige "Al usarse la app" y vuelve a intentar.':'No se pudo obtener la ubicación ('+err.message+'). Intenta de nuevo al aire libre.';
+  },{enableHighAccuracy:true,timeout:25000,maximumAge:0});
+};
+$('go').onclick=()=>{
+  if(lat===null)return;
+  const u=link+'&hlat='+lat+'&hlon='+lon+'&hnota='+encodeURIComponent($('nota').value.trim());
+  location.href=u;
+};
+vista();
+}
+</script>
+</body>
+</html>
